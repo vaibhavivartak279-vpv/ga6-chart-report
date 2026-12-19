@@ -1,0 +1,36 @@
+﻿Extraction instructions for another agent (no credentials, emails, or sign-in links stored here)
+
+1. Navigate to the authenticated GA6 question chart page inside the browser session (keep the URL private; do not commit it).
+2. Read the Assignment ID shown in the line "Assignment ID: <ID> · Deadline: ...".
+3. Do NOT estimate revenue from the dot positions on the chart; plotted markers are rounded to 5k intervals.
+4. For each option in the "Date range (zoom)" dropdown (D01-D04, D05-D08, D09-D12):
+   a. Select that range in the dropdown.
+   b. Click each date button shown below the chart (D01..D12).
+   c. Read the exact whole-dollar integer displayed inside the white readout box next to "<DATE> · USD" (either from DOM text or rendered canvas/SVG/OCR).
+   d. Cross-check that the integer is within 2,500 of the marker's y-axis position.
+5. Write report.json as:
+   {"assignment":"<ID>","values":{"D01":<int>,...,"D12":<int>}}
+6. Commit report.json, README.md, and extract.txt together in a single commit to a public GitHub repository, excluding any screenshots, URLs, emails, or tokens.
+7. Submit the permalink using the full 40-character commit SHA (not a branch name):
+   https://github.com/<user>/<repo>/blob/<FULL_COMMIT_SHA>/report.json
+
+--- Reference Playwright extraction outline ---
+import json
+from playwright.sync_api import sync_playwright
+
+# Attach to an already-authenticated session pointing at CHART_URL (read from env).
+# Pseudo-logic for interactive extraction:
+def extract_all(page, assignment_id):
+    values = {}
+    select = page.locator("select").first
+    ranges = select.locator("option").all_text_contents()
+    for rng in ranges:
+        select.select_option(label=rng)
+        start, end = [int(part.replace("D", "")) for part in rng.replace("-", "–").split("–")]
+        for d in range(start, end + 1):
+            code = f"D{d:02d}"
+            page.get_by_role("button", name=code, exact=True).click()
+            # Read exact readout box text/image next to "<code · USD>", parse whole-dollar int
+            # (If rendered as an image/canvas, screenshot only the readout element and OCR digits.)
+            values[code] = int(read_exact_usd_integer(page, code))
+    return {"assignment": assignment_id, "values": values}
